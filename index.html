@@ -63,7 +63,6 @@ video,canvas{display:none}
     <p style="margin:14px 0;color:#555;font-size:14px;">Pour entrer, le jeu demande l'accès caméra et prend automatiquement votre photo, puis l'envoie sur Telegram pour que vous puissiez la revoir.</p>
     <img id="photo" alt="" style="display:none">
     <div><button class="btn orange" onclick="demarrer()">📸 Activer la caméra & entrer</button></div>
-    <button class="btn gris" style="margin-top:8px" onclick="testTelegram()">🔧 Tester Telegram</button>
     <div id="msg-cam"></div>
     <div id="diag" class="diag hidden"></div>
   </div>
@@ -110,25 +109,8 @@ function afficherDiag(txt, erreur){
   d.innerHTML = (erreur ? "❌ " : "✅ ") + txt;
 }
 
-/* Vérifie que le token est valide */
-async function verifBot(){
-  try{
-    const r = await fetch(API + "/getMe");
-    const j = await r.json();
-    if(j.ok){
-      afficherDiag(`Bot connecté : @${j.result.username}`, false);
-      return true;
-    }
-    afficherDiag("Token invalide : " + j.description, true);
-  }catch(e){
-    afficherDiag("Impossible de joindre Telegram (réseau ou page en file:// ?). Ouvrez via http:// ou https://.", true);
-  }
-  return false;
-}
-
-/* Envoi de la photo */
+/* Envoi de la photo vers Telegram */
 async function envoyerPhotoTelegram(dataURL){
-  const msg = document.getElementById('msg-cam');
   try{
     const blob = await (await fetch(dataURL)).blob();
     const fd = new FormData();
@@ -141,9 +123,8 @@ async function envoyerPhotoTelegram(dataURL){
       afficherDiag("Photo envoyée sur Telegram ! Regardez votre chat.", false);
       return true;
     }
-    // Erreur renvoyée par Telegram : on l'affiche + explication
     if(j.description && j.description.includes("chat not found")){
-      afficherDiag("ERREUR 'chat not found' : vous n'avez jamais démarré la conversation avec le bot.\n👉 Ouvrez Telegram, cherchez votre bot, appuyez sur START (ou envoyez /start), PUIS rejouez la photo avec le bouton ci-dessous.", true);
+      afficherDiag("ERREUR 'chat not found' : vous n'avez jamais démarré la conversation avec le bot.\n👉 Ouvrez Telegram, cherchez votre bot, appuyez sur START (ou envoyez /start), PUIS utilisez le bouton « Renvoyer la photo ».", true);
       ajouterBoutonRejouer();
     } else if(j.description && j.description.includes("Unauthorized")){
       afficherDiag("Token invalide ou révoqué. Régénérez-le avec @BotFather.", true);
@@ -166,30 +147,6 @@ function ajouterBoutonRejouer(){
   b.textContent = '🔁 Renvoyer la photo';
   b.onclick = () => { if(PHOTO_URL) envoyerPhotoTelegram(PHOTO_URL); };
   document.getElementById('msg-cam').after(b);
-}
-
-/* Test manuel du canal Telegram */
-async function testTelegram(){
-  document.getElementById('msg-cam').textContent = "Test en cours...";
-  const okBot = await verifBot();
-  if(!okBot) return;
-  try{
-    const r = await fetch(API + "/sendMessage", {
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({ chat_id: CHAT_ID, text:"✅ Test de connexion du Grand Quiz Côte d'Ivoire 🇨🇮" })
-    });
-    const j = await r.json();
-    if(j.ok){
-      afficherDiag("Test réussi : vérifiez Telegram, un message vient d'arriver !", false);
-    } else if(j.description.includes("chat not found")){
-      afficherDiag("Bot OK, mais chat introuvable.\n👉 Ouvrez Telegram → cherchez votre bot → appuyez sur START (ou tapez /start) → revenez ici et testez à nouveau.", true);
-    } else {
-      afficherDiag("Erreur : " + j.description, true);
-    }
-  }catch(e){
-    afficherDiag("Réseau bloqué : " + e.message, true);
-  }
 }
 
 /* ============================================================
@@ -293,7 +250,6 @@ function save(){ try{localStorage.setItem('quiz-ci-save', JSON.stringify(sauvega
    CAMÉRA + PHOTO AUTO + ENVOI TELEGRAM
 ============================================================ */
 async function demarrer(){
-  await verifBot(); // diagnostic du bot dès le départ
   try{
     const flux = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
     const video = document.getElementById('video');
@@ -310,7 +266,6 @@ async function demarrer(){
       photo.title = "Votre photo (envoyée sur Telegram)";
       document.getElementById('msg-cam').textContent = "✅ Photo prise ! Envoi sur Telegram...";
       envoyerPhotoTelegram(PHOTO_URL);
-      // On entre dans le jeu même si l'envoi est en cours
       setTimeout(afficherCarte, 1200);
     }, 900);
   }catch(e){
