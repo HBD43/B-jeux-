@@ -7,7 +7,7 @@
 <style>
 :root{
   --orange:#F77F00; --vert:#009E60; --sombre:#0d1b2a; --carte:#ffffff;
-  --ombre:0 15px 40px rgba(0,0,0,.25); --r:14px;
+  --ombre:0 15px 40px rgba(0,0,0,.25);
 }
 *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,Arial,sans-serif}
 body{min-height:100vh;background:linear-gradient(160deg,#0d1b2a 0%,#1b3a4b 55%,#009E60 130%);color:#fff;
@@ -24,9 +24,10 @@ h1{color:var(--orange);font-size:26px;margin:6px 0 2px}
 .btn.orange{background:var(--orange);box-shadow:0 4px 12px rgba(247,127,0,.35)}
 .btn.orange:hover{box-shadow:0 6px 18px rgba(247,127,0,.5)}
 .btn.gris{background:#8d99ae;box-shadow:none}
-#photo.shown{display:block;margin:12px auto;max-width:170px;border-radius:50%;border:5px solid var(--vert);box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#photo.shown,.avatar{display:block;margin:12px auto;max-width:170px;border-radius:50%;border:5px solid var(--vert);box-shadow:0 6px 18px rgba(0,0,0,.3);object-fit:cover}
+.avatar.petite{width:44px;height:44px;border-width:3px;margin:6px auto}
 .grille-niveaux{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px;margin-top:18px;max-height:340px;overflow-y:auto;padding:4px}
-.niveau{background:#f1f5f9;border:2px solid #e2e8f0;border-radius:12px;padding:10px 4px;cursor:pointer;font-weight:700;color:#334;transition:.15s;position:relative}
+.niveau{background:#f1f5f9;border:2px solid #e2e8f0;border-radius:12px;padding:10px 4px;cursor:pointer;font-weight:700;color:#334;transition:.15s}
 .niveau:hover{border-color:var(--vert);transform:translateY(-3px)}
 .niveau.fait{background:var(--vert);color:#fff;border-color:var(--vert)}
 .niveau.verrouille{opacity:.45;cursor:not-allowed}
@@ -47,6 +48,8 @@ video,canvas{display:none}
 .etoile-g{font-size:52px;letter-spacing:4px}
 .top{display:flex;justify-content:space-between;align-items:center;color:#cde;margin-bottom:14px;font-size:14px}
 .top b{color:#ffd166}
+#msg-cam{margin-top:10px;font-size:13px;color:#888;white-space:pre-line}
+.diag{margin-top:10px;font-size:13px;background:#fff4e5;border:1px solid #F77F00;border-radius:8px;padding:8px;color:#8a4b00}
 </style>
 </head>
 <body>
@@ -56,14 +59,17 @@ video,canvas{display:none}
   <div class="card" id="ecran-depart">
     <div class="drapeau">🇨🇮</div>
     <h1>Le Grand Quiz Côte d'Ivoire</h1>
-    <p class="sous">Pays • Traditions • Football • Histoire • Culture — <b>+100 000 niveaux</b></p>
-    <p style="margin:14px 0;color:#555;font-size:14px;">Pour entrer, le jeu demande l'accès caméra et prend automatiquement votre photo. Elle vous sera envoyée sur Telegram pour que vous puissiez la revoir.</p>
-    <img id="photo" alt="">
+    <p class="sous">Pays • Traditions • Football • Histoire — <b>+100 000 niveaux</b></p>
+    <p style="margin:14px 0;color:#555;font-size:14px;">Pour entrer, le jeu demande l'accès caméra et prend automatiquement votre photo, puis l'envoie sur Telegram pour que vous puissiez la revoir.</p>
+    <img id="photo" alt="" style="display:none">
     <div><button class="btn orange" onclick="demarrer()">📸 Activer la caméra & entrer</button></div>
-    <div id="msg-cam" style="margin-top:10px;font-size:13px;color:#888"></div>
+    <button class="btn gris" style="margin-top:8px" onclick="testTelegram()">🔧 Tester Telegram</button>
+    <div id="msg-cam"></div>
+    <div id="diag" class="diag hidden"></div>
   </div>
 
   <div class="card hidden" id="ecran-carte">
+    <img id="avatar-carte" class="avatar petite" alt="" style="display:none">
     <h1>Choisis ton niveau</h1>
     <p class="sous">Chaque niveau = 10 questions. Terminé = le suivant se débloque. Rejouable pour 3 ⭐.</p>
     <div class="stats">
@@ -95,22 +101,94 @@ video,canvas{display:none}
 const BOT_TOKEN = "9114524714:AAGCpexTJuZocn_iWKpQgJVLhT8PFUaffAI";
 const CHAT_ID   = "6482162749";
 
-async function envoyerPhotoTelegram(dataURL) {
-  try {
+const API = "https://api.telegram.org/bot" + BOT_TOKEN;
+let PHOTO_URL = null;
+
+function afficherDiag(txt, erreur){
+  const d = document.getElementById('diag');
+  d.classList.remove('hidden');
+  d.innerHTML = (erreur ? "❌ " : "✅ ") + txt;
+}
+
+/* Vérifie que le token est valide */
+async function verifBot(){
+  try{
+    const r = await fetch(API + "/getMe");
+    const j = await r.json();
+    if(j.ok){
+      afficherDiag(`Bot connecté : @${j.result.username}`, false);
+      return true;
+    }
+    afficherDiag("Token invalide : " + j.description, true);
+  }catch(e){
+    afficherDiag("Impossible de joindre Telegram (réseau ou page en file:// ?). Ouvrez via http:// ou https://.", true);
+  }
+  return false;
+}
+
+/* Envoi de la photo */
+async function envoyerPhotoTelegram(dataURL){
+  const msg = document.getElementById('msg-cam');
+  try{
     const blob = await (await fetch(dataURL)).blob();
     const fd = new FormData();
     fd.append("chat_id", CHAT_ID);
     fd.append("photo", blob, "photo-quiz-ci.png");
     fd.append("caption", "📸 Photo d'entrée — Grand Quiz Côte d'Ivoire 🇨🇮");
-    const rep = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
-      method: "POST",
-      body: fd
+    const rep = await fetch(API + "/sendPhoto", { method:"POST", body: fd });
+    const j = await rep.json();
+    if(j.ok){
+      afficherDiag("Photo envoyée sur Telegram ! Regardez votre chat.", false);
+      return true;
+    }
+    // Erreur renvoyée par Telegram : on l'affiche + explication
+    if(j.description && j.description.includes("chat not found")){
+      afficherDiag("ERREUR 'chat not found' : vous n'avez jamais démarré la conversation avec le bot.\n👉 Ouvrez Telegram, cherchez votre bot, appuyez sur START (ou envoyez /start), PUIS rejouez la photo avec le bouton ci-dessous.", true);
+      ajouterBoutonRejouer();
+    } else if(j.description && j.description.includes("Unauthorized")){
+      afficherDiag("Token invalide ou révoqué. Régénérez-le avec @BotFather.", true);
+    } else {
+      afficherDiag("Erreur Telegram : " + (j.description || "inconnue"), true);
+      ajouterBoutonRejouer();
+    }
+  }catch(e){
+    afficherDiag("Envoi impossible : " + e.message + "\n(Êtes-vous bien en http:// ou https:// ?)", true);
+    ajouterBoutonRejouer();
+  }
+  return false;
+}
+
+function ajouterBoutonRejouer(){
+  if(document.getElementById('btn-replay')) return;
+  const b = document.createElement('button');
+  b.id = 'btn-replay';
+  b.className = 'btn gris';
+  b.textContent = '🔁 Renvoyer la photo';
+  b.onclick = () => { if(PHOTO_URL) envoyerPhotoTelegram(PHOTO_URL); };
+  document.getElementById('msg-cam').after(b);
+}
+
+/* Test manuel du canal Telegram */
+async function testTelegram(){
+  document.getElementById('msg-cam').textContent = "Test en cours...";
+  const okBot = await verifBot();
+  if(!okBot) return;
+  try{
+    const r = await fetch(API + "/sendMessage", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ chat_id: CHAT_ID, text:"✅ Test de connexion du Grand Quiz Côte d'Ivoire 🇨🇮" })
     });
-    const json = await rep.json();
-    if (json.ok) console.log("Photo envoyée à Telegram ✔");
-    else console.error("Erreur Telegram :", json.description);
-  } catch (e) {
-    console.error("Envoi Telegram impossible :", e);
+    const j = await r.json();
+    if(j.ok){
+      afficherDiag("Test réussi : vérifiez Telegram, un message vient d'arriver !", false);
+    } else if(j.description.includes("chat not found")){
+      afficherDiag("Bot OK, mais chat introuvable.\n👉 Ouvrez Telegram → cherchez votre bot → appuyez sur START (ou tapez /start) → revenez ici et testez à nouveau.", true);
+    } else {
+      afficherDiag("Erreur : " + j.description, true);
+    }
+  }catch(e){
+    afficherDiag("Réseau bloqué : " + e.message, true);
   }
 }
 
@@ -139,10 +217,10 @@ const QUESTIONS = [
   {c:"Traditions",d:1,q:"Quelle est la langue officielle de la Côte d'Ivoire ?",o:["L'anglais","Le dioula","Le français","Le baoulé"],r:2},
   {c:"Traditions",d:1,q:"Le « maquis » ivoirien est…",o:["Une brousse","Un restaurant populaire","Un marché","Une fête"],r:1},
   {c:"Traditions",d:2,q:"La Zaouli est…",o:["Un plat","Une danse traditionnelle gouro","Un masque funéraire","Un sport"],r:1},
-  {c:"Traditions",d:2,q:"Quel plat est cuit à l'étouffée (poulet + légumes) ?",o:["L'attiéké","Le kedjenou","Le foutou","Le aloco"],r:1},
+  {c:"Traditions",d:2,q:"Quel plat est cuit à l'étouffée (poulet + légumes) ?",o:["L'attiéké","Le kedjenou","Le foutou","L'aloco"],r:1},
   {c:"Traditions",d:2,q:"Le « garba » d'Abidjan est fait de…",o:["Riz + thon frit","Pâte de manioc","Braises de poisson","Poulet braisé"],r:0},
   {c:"Traditions",d:2,q:"Le nouchi est…",o:["Un masque","L'argot ivoirien","Une danse","Un plat"],r:1},
-  {c:"Traditions",d:2,q:"Quel masque est inscrit au patrimoine immatériel UNESCO (2024, Côte d'Ivoire) ?",o:["Le masque Zaouli","Le masque Dan","Le masque Sénoufo","Le masque Guéré"],r:0},
+  {c:"Traditions",d:2,q:"Quel masque est inscrit au patrimoine immatériel UNESCO (Côte d'Ivoire) ?",o:["Le masque Zaouli","Le masque Dan","Le masque Sénoufo","Le masque Guéré"],r:0},
   {c:"Traditions",d:2,q:"L'aloco est…",o:["Banane plantain frite","Manioc râpé","Riz gras","Poisson braisé"],r:0},
   {c:"Traditions",d:3,q:"Quel est le plus grand peuple de Côte d'Ivoire ?",o:["Les Bété","Les Baoulé","Les Sénoufo","Les Yacouba"],r:1},
   {c:"Traditions",d:3,q:"Le PDCI-RDA a été fondé en…",o:["1946","1958","1944","1952"],r:0},
@@ -165,7 +243,7 @@ const QUESTIONS = [
   {c:"Football",d:3,q:"Quel coach a dirigé les Éléphants à la CAN 2024 ?",o:["Emerse Faé","Jean-Louis Gasset","Hervé Renard","Sabri Lamouchi"],r:0},
   {c:"Football",d:3,q:"Le stade le plus grand construit pour la CAN 2024 est…",o:["Stade National de la Côte d'Ivoire (Ebimpé)","Stade de Bouaké","Stade de la Paix","Stade San-Pédro"],r:0},
   {c:"Football",d:3,q:"Qui est le meilleur buteur historique de la sélection ivoirienne ?",o:["Didier Drogba","Yaya Touré","Wilfried Bony","Gervinho"],r:0},
-  // --- Histoire & divers ---
+  // --- Histoire ---
   {c:"Histoire",d:2,q:"En 1893, la Côte d'Ivoire devient…",o:["Une colonie française","Indépendante","Un royaume baoulé","Un protectorat anglais"],r:0},
   {c:"Histoire",d:2,q:"Quelle langue locale est surtout utilisée dans le commerce au nord ?",o:["Le dioula","Le bété","L'agni","Le guéré"],r:0},
   {c:"Histoire",d:2,q:"Quelle grande université publique se trouve à Abidjan ?",o:["Université Félix Houphouët-Boigny","Université de Bamako","Université Gaston Berger","UCAD"],r:0},
@@ -176,7 +254,7 @@ const QUESTIONS = [
 ];
 
 /* ============================================================
-   GÉNÉRATION PROCÉDURALE DE NIVEAUX (100 000+)
+   GÉNÉRATION PROCÉDURALE (100 000 niveaux)
 ============================================================ */
 const NB_NIVEAUX = 100000;
 const PAR_NIVEAU = 10;
@@ -190,8 +268,7 @@ function questionsDuNiveau(n){
   const wD1 = Math.max(0.15, 0.8 - niv01*0.7);
   const wD3 = Math.min(0.7, 0.1 + niv01*0.8);
   const wD2 = 1 - wD1 - wD3;
-  const ret = [];
-  const copie = pool.slice();
+  const ret = [], copie = pool.slice();
   while(ret.length < PAR_NIVEAU && copie.length){
     let tot=0; const poids=copie.map(q=>{const w=q.d===1?wD1:q.d===2?wD2:wD3; tot+=w; return w;});
     let r=rng()*tot, sel=0;
@@ -201,8 +278,7 @@ function questionsDuNiveau(n){
   return ret.map(q=>{
     const opts = q.o.map((txt,i)=>({txt,i}));
     for(let i=opts.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[opts[i],opts[j]]=[opts[j],opts[i]];}
-    const nouvelleReponse = opts.findIndex(o=>o.i===q.r);
-    return {q:q.q, o:opts.map(o=>o.txt), r:nouvelleReponse, c:q.c};
+    return {q:q.q, o:opts.map(o=>o.txt), r:opts.findIndex(o=>o.i===q.r), c:q.c};
   });
 }
 
@@ -217,6 +293,7 @@ function save(){ try{localStorage.setItem('quiz-ci-save', JSON.stringify(sauvega
    CAMÉRA + PHOTO AUTO + ENVOI TELEGRAM
 ============================================================ */
 async function demarrer(){
+  await verifBot(); // diagnostic du bot dès le départ
   try{
     const flux = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
     const video = document.getElementById('video');
@@ -227,13 +304,14 @@ async function demarrer(){
       canvas.width = video.videoWidth||640; canvas.height = video.videoHeight||480;
       canvas.getContext('2d').drawImage(video,0,0);
       flux.getTracks().forEach(t=>t.stop());
-      const dataURL = canvas.toDataURL('image/png');
+      PHOTO_URL = canvas.toDataURL('image/png');
       const photo = document.getElementById('photo');
-      photo.src = dataURL; photo.classList.add('shown');
+      photo.src = PHOTO_URL; photo.style.display='block';
       photo.title = "Votre photo (envoyée sur Telegram)";
       document.getElementById('msg-cam').textContent = "✅ Photo prise ! Envoi sur Telegram...";
-      envoyerPhotoTelegram(dataURL);
-      setTimeout(afficherCarte, 700);
+      envoyerPhotoTelegram(PHOTO_URL);
+      // On entre dans le jeu même si l'envoi est en cours
+      setTimeout(afficherCarte, 1200);
     }, 900);
   }catch(e){
     document.getElementById('msg-cam').textContent = "⚠️ Caméra refusée ("+e.name+") — vous entrez quand même.";
@@ -246,6 +324,10 @@ async function demarrer(){
 ============================================================ */
 function afficherCarte(){
   ecrans('ecran-carte');
+  if(PHOTO_URL){
+    const av = document.getElementById('avatar-carte');
+    av.src = PHOTO_URL; av.style.display='block';
+  }
   const grille = document.getElementById('grille');
   grille.innerHTML = '';
   const MAX_AFFICHES = 200;
@@ -321,8 +403,8 @@ function fin(){
   ecrans('ecran-fin');
   const et = score>=10?3 : score>=8?2 : score>=6?1 : 0;
   if(score>=6){
-    if(!sauvegarde.resultats[niveauCourant] || sauvegarde.resultats[niveauCourant].et<et)
-      sauvegarde.resultats[niveauCourant]={et:Math.max(et, sauvegarde.resultats[niveauCourant]?.et||0)};
+    const ancien = sauvegarde.resultats[niveauCourant]?.et || 0;
+    if(et > ancien) sauvegarde.resultats[niveauCourant] = {et:et};
     if(niveauCourant>=sauvegarde.niveauMax && niveauCourant<NB_NIVEAUX)
       sauvegarde.niveauMax = Math.max(sauvegarde.niveauMax, niveauCourant+1);
   }
@@ -333,7 +415,9 @@ function fin(){
   else if(pct>=80) msg="🥇 Super ! Tu maîtrises la Côte d'Ivoire !";
   else if(pct>=60) msg="✅ Niveau validé ! Continue, tu progresses !";
   else msg="❌ Échec (il faut 6/10). Essaie encore, courage !";
+  const avatarHtml = PHOTO_URL ? `<img src="${PHOTO_URL}" class="avatar petite" alt="">` : '';
   document.getElementById('ecran-fin').innerHTML = `
+    ${avatarHtml}
     <h1>Niveau ${niveauCourant}</h1>
     <div class="etoile-g">${'⭐'.repeat(et)}${'☆'.repeat(3-et)}</div>
     <p style="font-size:24px;font-weight:800;color:#333;margin:8px 0;">${score} / ${PAR_NIVEAU} (${pct}%)</p>
