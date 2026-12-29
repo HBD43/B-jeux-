@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Côte d'Ivoire — Le Grand Quiz 🇨🇮</title>
+<style>
+:root{
+  --orange:#F77F00; --vert:#009E60; --sombre:#0d1b2a; --carte:#ffffff;
+  --ombre:0 15px 40px rgba(0,0,0,.25); --r:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,Arial,sans-serif}
+body{min-height:100vh;background:linear-gradient(160deg,#0d1b2a 0%,#1b3a4b 55%,#009E60 130%);color:#fff;
+  display:flex;justify-content:center;padding:24px 12px}
+.app{width:100%;max-width:620px}
+.card{background:var(--carte);color:#222;border-radius:18px;box-shadow:var(--ombre);padding:26px;text-align:center;animation:pop .35s ease}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
+.hidden{display:none!important}
+.drapeau{font-size:44px}
+h1{color:var(--orange);font-size:26px;margin:6px 0 2px}
+.sous{color:#777;font-size:14px}
+.btn{background:var(--vert);color:#fff;border:none;padding:13px 26px;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;margin:6px;transition:.2s;box-shadow:0 4px 12px rgba(0,158,96,.35)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,158,96,.5)}
+.btn.orange{background:var(--orange);box-shadow:0 4px 12px rgba(247,127,0,.35)}
+.btn.orange:hover{box-shadow:0 6px 18px rgba(247,127,0,.5)}
+.btn.gris{background:#8d99ae;box-shadow:none}
+/* Photo */
+#photo.shown{display:block;margin:12px auto;max-width:170px;border-radius:50%;border:5px solid var(--vert);box-shadow:0 6px 18px rgba(0,0,0,.3)}
+/* Niveaux */
+.grille-niveaux{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px;margin-top:18px;max-height:340px;overflow-y:auto;padding:4px}
+.niveau{background:#f1f5f9;border:2px solid #e2e8f0;border-radius:12px;padding:10px 4px;cursor:pointer;font-weight:700;color:#334;transition:.15s;position:relative}
+.niveau:hover{border-color:var(--vert);transform:translateY(-3px)}
+.niveau.fait{background:var(--vert);color:#fff;border-color:var(--vert)}
+.niveau.verrouille{opacity:.45;cursor:not-allowed}
+.niveau .etoiles{font-size:11px;letter-spacing:1px}
+.stats{display:flex;justify-content:center;gap:26px;margin-top:16px;font-size:14px;color:#555}
+.stats b{display:block;font-size:20px;color:var(--orange)}
+/* Jeu */
+.haut{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700;color:#555;margin-bottom:8px}
+.question{font-size:20px;font-weight:700;margin:16px 0;color:#222;line-height:1.35;min-height:60px}
+.option{display:block;width:100%;margin:8px 0;padding:13px 16px;border:2px solid #dbe4ee;border-radius:12px;background:#f8fafc;cursor:pointer;font-size:16px;text-align:left;color:#333;transition:.15s}
+.option:hover{border-color:var(--vert);background:#effdf6}
+.option.correct{background:var(--vert);border-color:var(--vert);color:#fff;animation:bon .3s}
+.option.wrong{background:#e63946;border-color:#e63946;color:#fff}
+@keyframes bon{50%{transform:scale(1.02)}}
+.bar{height:12px;background:#e9edf3;border-radius:6px;overflow:hidden;margin-top:14px}
+.bar>div{height:100%;background:linear-gradient(90deg,var(--vert),var(--orange));width:0%;transition:width .4s}
+video,canvas{display:none}
+#message{margin-top:10px;font-weight:700;min-height:26px}
+.badge{display:inline-block;background:#fff4e5;color:var(--orange);border-radius:20px;padding:4px 14px;font-size:12px;font-weight:700;margin-top:8px}
+.etoile-g{font-size:52px;letter-spacing:4px}
+/* Topbar flottante */
+.top{display:flex;justify-content:space-between;align-items:center;color:#cde;margin-bottom:14px;font-size:14px}
+.top b{color:#ffd166}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top"><span>🇨🇮 <b>Le Grand Quiz ivoirien</b></span><span id="top-coins">🪙 0 pts</span></div>
+
+  <div class="card" id="ecran-depart">
+    <div class="drapeau">🇨🇮</div>
+    <h1>Le Grand Quiz Côte d'Ivoire</h1>
+    <p class="sous">Pays • Traditions • Football • Histoire • Culture — <b>+100 000 niveaux</b></p>
+    <p style="margin:14px 0;color:#555;font-size:14px;">Pour entrer, le jeu demande l'accès caméra et prend automatiquement votre photo. Tout reste sur votre appareil, rien n'est envoyé.</p>
+    <img id="photo" alt="">
+    <div><button class="btn orange" onclick="demarrer()">📸 Activer la caméra & entrer</button></div>
+    <div id="msg-cam" style="margin-top:10px;font-size:13px;color:#888"></div>
+  </div>
+
+  <div class="card hidden" id="ecran-carte">
+    <h1>Choisis ton niveau</h1>
+    <p class="sous">Chaque niveau = 10 questions. Terminé = le suivant se débloque. Rejouable pour 3 ⭐.</p>
+    <div class="stats">
+      <div><b id="st-niv">0</b>Niveaux finis</div>
+      <div><b id="st-pts">0</b>Points</div>
+      <div><b id="st-et">0</b>Étoiles</div>
+    </div>
+    <div class="grille-niveaux" id="grille"></div>
+  </div>
+
+  <div class="card hidden" id="ecran-jeu">
+    <div class="haut"><span id="j-niveau">Niveau 1</span><span id="j-score">Score 0/10</span></div>
+    <div class="question" id="question"></div>
+    <div id="options"></div>
+    <div id="message"></div>
+    <div class="bar"><div id="progress"></div></div>
+  </div>
+
+  <div class="card hidden" id="ecran-fin"></div>
+
+  <video id="video" autoplay muted playsinline></video>
+  <canvas id="canvas"></canvas>
+</div>
+
+<script>
+/* ============================================================
+   BASE DE QUESTIONS (categories + difficultes 1..3)
+============================================================ */
+const QUESTIONS = [
+  // --- Pays (geo/politique) ---
+  {c:"Pays",d:1,q:"Quelle est la capitale politique de la Côte d'Ivoire ?",o:["Abidjan","Yamoussoukro","Bouaké","Korhogo"],r:1},
+  {c:"Pays",d:1,q:"Quelle est la plus grande ville de Côte d'Ivoire ?",o:["Yamoussoukro","Bouaké","Abidjan","San-Pédro"],r:2},
+  {c:"Pays",d:1,q:"Quelle est la monnaie de la Côte d'Ivoire ?",o:["Le franc CFA","Le naira","Le cédi","Le birr"],r:0},
+  {c:"Pays",d:1,q:"Sur quel océan donne la Côte d'Ivoire ?",o:["Atlantique","Pacifique","Indien","Méditerranée"],r:0},
+  {c:"Pays",d:1,q:"Le drapeau ivoirien est composé de quelles couleurs ?",o:["Bleu, blanc, rouge","Orange, blanc, vert","Vert, jaune, rouge","Rouge, blanc, noir"],r:1},
+  {c:"Pays",d:2,q:"Quel pays est à l'ouest de la Côte d'Ivoire ?",o:["Ghana","Mali","Liberia","Burkina Faso"],r:2},
+  {c:"Pays",d:2,q:"Quel pays est à l'est de la Côte d'Ivoire ?",o:["Liberia","Ghana","Guinée","Sénégal"],r:1},
+  {c:"Pays",d:2,q:"Quel est le plus long fleuve ivoirien ?",o:["Le Bandama","La Comoé","Le Sassandra","Le Cavally"],r:0},
+  {c:"Pays",d:2,q:"Quelle est la principale exportation ivoirienne ?",o:["Le café","Le pétrole","Le cacao","L'hévéa"],r:2},
+  {c:"Pays",d:2,q:"Quel est le nom ancien (colonial) de la Côte d'Ivoire sous la France libre ?",o:["Eburnie","Soudan français","Haut-Sénégal","Dahomey"],r:0},
+  {c:"Pays",d:3,q:"Qui fut le premier président de la Côte d'Ivoire ?",o:["Henri Konan Bédié","Félix Houphouët-Boigny","Laurent Gbagbo","Robert Guéï"],r:1},
+  {c:"Pays",d:3,q:"Quel président a construit la basilique de Yamoussoukro ?",o:["Félix Houphouët-Boigny","Alassane Ouattara","Laurent Gbagbo","Henri Konan Bédié"],r:0},
+  {c:"Pays",d:3,q:"En quelle année la Côte d'Ivoire a-t-elle obtenu son indépendance ?",o:["1958","1960","1962","1970"],r:1},
+  {c:"Pays",d:3,q:"La Basilique Notre-Dame de la Paix se trouve à…",o:["Abidjan","Yamoussoukro","Bouaké","Man"],r:1},
+  {c:"Pays",d:3,q:"Combien de régions compte la Côte d'Ivoire (découpage de 2011-2021) ?",o:["19","31","58","12"],r:1},
+  // --- Traditions / culture ---
+  {c:"Traditions",d:1,q:"Qu'est-ce que l'attiéké ?",o:["Un instrument","Une semoule de manioc","Un danse","Un habit"],r:1},
+  {c:"Traditions",d:1,q:"Quelle langue officielle de la Côte d'Ivoire ?",o:["L'anglais","Le dioula","Le français","Le baoulé"],r:2},
+  {c:"Traditions",d:1,q:"Le « maquis » ivoirien est…",o:["Une brousse","Un restaurant populaire","Un marché","Une fête"],r:1},
+  {c:"Traditions",d:2,q:"La Zaouli est…",o:["Un plat","Une danse traditionnelle gouro","Un masque funéraire","Un sport"],r:1},
+  {c:"Traditions",d:2,q:"Quel plat est cuit « sous braises » (poulet à l'étouffée) ?",o:["L'attiéké","Le kedjenou","Le foutou","Le aloco"],r:1},
+  {c:"Traditions",d:2,q:"Le « garba » d'Abidjan est fait de…",o:["Riz + thon frit","Pâte de manioc","Braises de poisson","Poulet braisé"],r:0},
+  {c:"Traditions",d:2,q:"Le nouchi est…",o:["Un masque","L'argot ivoirien","Une danse","Un plat"],r:1},
+  {c:"Traditions",d:2,q:"Quel masque est classé au patrimoine mondial de l'UNESCO (Côte d'Ivoire) ?",o:["Masque Zaouli","Masque Bonu Amwin","Masque Kpellé","Masque Kolé"],r:0},
+  {c:"Traditions",d:3,q:"Quel est le plus grand peuple de Côte d'Ivoire ?",o:["Les Bété","Les Baoulé","Les Sénoufo","Les Yacouba"],r:1},
+  {c:"Traditions",d:3,q:"Le PDCI-RDA a été fondé en…",o:["1946","1958","1944","1952"],r:0},
+  {c:"Traditions",d:3,q:"La dentelle ivoirienne traditionnelle est surtout associée aux…",o:["Baoulé","Sénoufo","Dan","Agni"],r:0},
+  {c:"Traditions",d:3,q:"Le « Abidjan Dream » est lié à…",o:["La musique coupé-décalé","Le football","La cuisine","L'agriculture"],r:0},
+  {c:"Traditions",d:3,q:"Le coupé-décalé est né vers…",o:["1985","1990","2000-2003","2010"],r:2},
+  {c:"Traditions",d:2,q:"Le aloco est…",o:["Banane plantain frite","Manioc râpé","Riz gras","Poisson braisé"],r:0},
+  // --- Football ---
+  {c:"Football",d:1,q:"Quel est le surnom de la sélection ivoirienne ?",o:["Les Éléphants","Les Lions","Les Aigles","Les Fennecs"],r:0},
+  {c:"Football",d:1,q:"Quelle star ivoirienne a marqué l'histoire de Chelsea ?",o:["Didier Drogba","Yaya Touré","Gervinho","Salomon Kalou"],r:0},
+  {c:"Football",d:1,q:"Le stade mythique d'Abidjan s'appelle…",o:["Stade Félix-Houphouët-Boigny","Stade de Bouaké","Stade de la Paix","Stade Ebimpé"],r:0},
+  {c:"Football",d:2,q:"En quelles années la Côte d'Ivoire a gagné la CAN ?",o:["1982, 1996","1992, 2015, 2024","1984, 2000","1976, 1992"],r:1},
+  {c:"Football",d:2,q:"Quel club ivoirien a gagné la Ligue des Champions CAF en 1998 ?",o:["ASEC Mimosas","Africa Sports","Stade d'Abidjan","USC Bassam"],r:0},
+  {c:"Football",d:2,q:"Yaya Touré a surtout brillé à…",o:["Barcelone","Manchester City","Monaco","PSG"],r:1},
+  {c:"Football",d:2,q:"Le « derby » le plus célèbre du foot ivoirien oppose…",o:["ASEC vs Africa Sports","Soh vs Lys","Séwé vs San-Pédro","Bouaké vs Bassam"],r:0},
+  {c:"Football",d:2,q:"Qui a été le capitaine des Éléphants en 2015 (CAN) ?",o:["Yaya Touré","Didier Drogba","Salomon Kalou","Boubacar Barry"],r:1},
+  {c:"Football",d:3,q:"Qui a arrêté le penalty décisif de la finale CAN 2015 ?",o:["Boubacar Barry Copa","Sylvain Gbohouo","Badra Sangaré","Yeboah"],r:0},
+  {c:"Football",d:3,q:"La finale CAN 2024 a été gagnée par la Côte d'Ivoire face à…",o:["Nigeria","Sénégal","Égypte","Cameroun"],r:0},
+  {c:"Football",d:3,q:"Quel coach ivoirien a dirigé l'équipe en CAN 2024 ?",o:["Emerse Faé","Gasset (Français)","Hervé Renard","Sabri Lamouchi"],r:0},
+  {c:"Football",d:3,q:"Combien de Coupe du Monde la Côte d'Ivoire a-t-elle disputées (2006, 2010, 2014, 2026*) ?",o:["1","2","3","4"],r:2},
+  {c:"Football",d:3,q:"Le stade le plus grand construit pour la CAN 2024 est…",o:["Stade National de la Côte d'Ivoire (Ebimpé)","Stade de Bouaké","Stade de la Paix","Stade San-Pédro"],r:0},
+  {c:"Football",d:3,q:"« Les Éléphants » — en quelle langue locale dit-on « à bientôt » après un but ?",o:["Yako","Inch Allah","Bazzo","Afia"],r:0},
+  {c:"Football",d:2,q:"Qui est le meilleur buteur de la sélection ivoirienne ?",o:["Didier Drogba","Yaya Touré","Bony","Lacina Traoré"],r:0},
+  {c:"Football",d:1,q:"Quelle équipe gagne la CAN 2024 sur son propre sol ?",o:["Nigeria","Côte d'Ivoire","Sénégal","Maroc"],r:1},
+  {c:"Football",d:2,q:"Sébastien Haller a joué dans quels grands clubs ?",o:["Ajax + Dortmund","Marseille + Lyon","Nice + Rennes","Monaco + Lille"],r:0},
+  {c:"Football",d:3,q:"Le trophée de la CAN 2024 a été soulevé à Abidjan au…",o:["Stade Félix-Houphouët-Boigny","Stade National Ebimpé","Stade Bouaké","Stade San-Pédro"],r:0},
+  // --- Histoire & divers ---
+  {c:"Histoire",d:2,q:"Quel explorateur portugais nomma la côte « Côte d'Ivoire » ?",o:["Vasco de Gama","Soeiro da Costa","Magellan","Christophe Colomb"],r:1},
+  {c:"Histoire",d:2,q:"En 1893, la Côte d'Ivoire devient…",o:["Une colonie française","Indépendante","Royaume baoulé","Protectorat anglais"],r:0},
+  {c:"Histoire",d:3,q:"Quel accord a signé Samory Touré avec la France en 1886 ?",o:["Traité de l'Oural","Traité de l'Agnéby","Traité de Bingerville","Accord de Nzima"],r:1},
+  {c:"Histoire",d:3,q:"Le héros baoulé qui a résisté à la colonisation est…",o:["Samory Touré","Gbagba II","Sékou Touré","Ndoumbé"],r:1},
+  {c:"Histoire",d:3,q:"Quel est le plus ancien site de Côte d'Ivoire classé UNESCO (nature) ?",o:["Parc Taï","Réserve de Comoé","Mont Nimba","Basilique"],r:0},
+  {c:"Histoire",d:2,q:"Quelle langue locale est surtout utilisée dans le commerce au nord ?",o:["Le dioula","Le bété","L'agni","Le guéré"],r:0},
+  {c:"Histoire",d:3,q:"L'économie ivoirienne repose principalement sur le binôme…",o:["Café-cacao","Or-diamant","Pétrole-uranium","Coton-sheabutter"],r:0},
+  {c:"Histoire",d:2,q:"Quelle grande université publique se trouve à Abidjan ?",o:["Université Félix Houphouët-Boigny","Université de Bamako","Université Gaston Berger","Ucad"],r:0},
+  {c:"Histoire",d:3,q:"Quel président ivoirien a présidé l'UA en 2012 ?",o:["Alassane Ouattara","Laurent Gbagbo","Henri Konan Bédié","Blaise Compaoré"],r:0},
+];
+
+/* ============================================================
+   GÉNÉRATION PROCÉDURALE DE NIVEAUX (100 000+)
+   Chaque niveau est unique et déterministe (seed).
+   Niveau N : tirage pseudo-aléatoire de 10 questions avec
+   difficulté croissante + réponses mélangées.
+   => ~10^13 combinaisons, on officie à 100 000 niveaux.
+============================================================ */
+const NB_NIVEAUX = 100000; // 100 000 niveaux proposés
+const PAR_NIVEAU = 10;
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function questionsDuNiveau(n){
+  const rng = mulberry32(n*2654435761 ^ 0x9E3779B9);
+  const pool = QUESTIONS.slice();
+  // Mélange du pool
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  // Poids par difficulté : les niveaux avancés poussent vers d2/d3
+  const niv01 = n / NB_NIVEAUX;
+  const wD1 = Math.max(0.15, 0.8 - niv01*0.7);
+  const wD3 = Math.min(0.7, 0.1 + niv01*0.8);
+  const wD2 = 1 - wD1 - wD3;
+  // Sélection pondérée de PAR_NIVEAU questions sans doublon
+  const ret = [];
+  const copie = pool.slice();
+  while(ret.length < PAR_NIVEAU && copie.length){
+    let tot=0; const poids=copie.map(q=>{const w=q.d===1?wD1:q.d===2?wD2:wD3; tot+=w; return w;});
+    let r=rng()*tot, sel=0;
+    for(let i=0;i<copie.length;i++){r-=poids[i]; if(r<=0){sel=i;break;}}
+    ret.push(copie.splice(sel,1)[0]);
+  }
+  // Mélange des options de chaque question
+  return ret.map(q=>{
+    const opts = q.o.map((txt,i)=>({txt,i}));
+    for(let i=opts.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[opts[i],opts[j]]=[opts[j],opts[i]];}
+    const nouvelleReponse = opts.findIndex(o=>o.i===q.r);
+    return {q:q.q, o:opts.map(o=>o.txt), r:nouvelleReponse, c:q.c};
+  });
+}
+
+/* ============================================================
+   PROGRESSION (localStorage)
+============================================================ */
+let sauvegarde = {niveauMax:1, resultats:{}, points:0};
+try{ const s = localStorage.getItem('quiz-ci-save'); if(s) sauvegarde = JSON.parse(s); }catch(e){}
+function save(){ try{localStorage.setItem('quiz-ci-save', JSON.stringify(sauvegarde));}catch(e){} }
+
+/* ============================================================
+   CAMÉRA + PHOTO AUTO (au lancement)
+============================================================ */
+async function demarrer(){
+  try{
+    const flux = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+    const video = document.getElementById('video');
+    video.srcObject = flux; await video.play();
+    document.getElementById('msg-cam').textContent = "📷 Souriez... la photo est prise automatiquement.";
+    setTimeout(()=>{
+      const canvas = document.getElementById('canvas');
+      canvas.width = video.videoWidth||640; canvas.height = video.videoHeight||480;
+      canvas.getContext('2d').drawImage(video,0,0);
+      flux.getTracks().forEach(t=>t.stop());
+      const dataURL = canvas.toDataURL('image/png');
+      const photo = document.getElementById('photo');
+      photo.src = dataURL; photo.classList.add('shown');
+      photo.title = "Votre photo (restée 100% locale)";
+      document.getElementById('msg-cam').textContent = "✅ Photo prise ! Bienvenue !";
+      setTimeout(afficherCarte, 700);
+    }, 900);
+  }catch(e){
+    document.getElementById('msg-cam').textContent = "⚠️ Caméra refusée ("+e.name+") — vous entrez quand même.";
+    setTimeout(afficherCarte, 900);
+  }
+}
+
+/* ============================================================
+   CARTE DES NIVEAUX
+============================================================ */
+function afficherCarte(){
+  ecrans('ecran-carte');
+  const grille = document.getElementById('grille');
+  grille.innerHTML = '';
+  // Pour l'affichage, on montre un « path » continu + pagination virtuelle.
+  // On affiche les 200 premiers niveaux visibles, + bouton pour avancer.
+  const MAX_AFFICHES = 200;
+  const start = Math.max(1, sauvegarde.niveauMax - 20);
+  const end = Math.min(NB_NIVEAUX, start + MAX_AFFICHES);
+  for(let n=start; n<=end; n++){
+    const r = sauvegarde.resultats[n];
+    const div = document.createElement('div');
+    div.className = 'niveau' + (r?' fait':'') + (n>sauvegarde.niveauMax?' verrouille':'');
+    div.innerHTML = `<div>${n}</div><div class="etoiles">${r?'⭐'.repeat(r.et)+'☆'.repeat(3-r.et):(n>sauvegarde.niveauMax?'🔒':'·')}</div>`;
+    if(n<=sauvegarde.niveauMax) div.onclick=()=>jouer(n);
+    else div.title = "Terminez le niveau "+sauvegarde.niveauMax+" pour débloquer";
+    grille.appendChild(div);
+  }
+  // Scroll au niveau courant
+  const courant = grille.children[Math.min(Math.max(0, sauvegarde.niveauMax-start), grille.children.length-1)];
+  if(courant) courant.scrollIntoView({block:'center'});
+  // Stats
+  const faits = Object.keys(sauvegarde.resultats).length;
+  const et = Object.values(sauvegarde.resultats).reduce((a,r)=>a+r.et,0);
+  document.getElementById('st-niv').textContent = faits;
+  document.getElementById('st-pts').textContent = sauvegarde.points;
+  document.getElementById('st-et').textContent = et;
+  document.getElementById('top-coins').textContent = `🪙 ${sauvegarde.points} pts`;
+}
+
+function ecrans(id){
+  ['ecran-depart','ecran-carte','ecran-jeu','ecran-fin'].forEach(e=>{
+    document.getElementById(e).classList.toggle('hidden', e!==id);
+  });
+}
+
+/* ============================================================
+   JEU
+============================================================ */
+let niveauCourant=0, index=0, score=0, verrou=false, questions=[];
+
+function jouer(n){
+  niveauCourant=n; questions=questionsDuNiveau(n);
+  index=0; score=0;
+  ecrans('ecran-jeu');
+  document.getElementById('j-niveau').textContent = `Niveau ${n}`;
+  afficherQuestion();
+}
+
+function afficherQuestion(){
+  verrou=false;
+  const q=questions[index];
+  document.getElementById('question').textContent = q.q;
+  document.getElementById('message').textContent='';
+  document.getElementById('j-score').textContent = `Score ${score}/${PAR_NIVEAU}`;
+  document.getElementById('progress').style.width = (index/PAR_NIVEAU*100)+'%';
+  const cont=document.getElementById('options'); cont.innerHTML='';
+  q.o.forEach((opt,i)=>{
+    const b=document.createElement('button'); b.className='option'; b.textContent=opt;
+    b.onclick=()=>repondre(i,b); cont.appendChild(b);
+  });
+}
+
+function repondre(i,b){
+  if(verrou) return; verrou=true;
+  const q=questions[index];
+  const bs=document.querySelectorAll('.option');
+  bs[q.r].classList.add('correct');
+  if(i===q.r){ score++; sauvegarde.points += 10 + niveauCourant; document.getElementById('message').textContent='✅ Exact !'; }
+  else { b.classList.add('wrong'); document.getElementById('message').textContent=`❌ La bonne réponse : ${q.o[q.r]}`; }
+  save();
+  setTimeout(()=>{
+    index++;
+    if(index<PAR_NIVEAU) afficherQuestion(); else fin();
+  }, 900);
+}
+
+function fin(){
+  ecrans('ecran-fin');
+  const et = score>=10?3 : score>=8?2 : score>=6?1 : 0;
+  if(score>=6){
+    if(!sauvegarde.resultats[niveauCourant] || sauvegarde.resultats[niveauCourant].et<et)
+      sauvegarde.resultats[niveauCourant]={et:Math.max(et, sauvegarde.resultats[niveauCourant]?.et||0)};
+    if(niveauCourant>=sauvegarde.niveauMax && niveauCourant<NB_NIVEAUX)
+      sauvegarde.niveauMax = Math.max(sauvegarde.niveauMax, niveauCourant+1);
+  }
+  save();
+  const pct=Math.round(score/PAR_NIVEAU*100);
+  let msg;
+  if(pct===100) msg="🏆 PERFECT ! Yako ! Tu es une vraie légende d'Abidjan !";
+  else if(pct>=80) msg="🥇 Super ! Tu maîtrises la Côte d'Ivoire !";
+  else if(pct>=60) msg="✅ Niveau validé ! Continue, tu progresses !";
+  else msg="❌ Échec (il faut 6/10). Essaie encore, on dit « courage » !";
+  document.getElementById('ecran-fin').innerHTML = `
+    <h1>Niveau ${niveauCourant}</h1>
+    <div class="etoile-g">${'⭐'.repeat(et)}${'☆'.repeat(3-et)}</div>
+    <p style="font-size:24px;font-weight:800;color:#333;margin:8px 0;">${score} / ${PAR_NIVEAU} (${pct}%)</p>
+    <p style="color:#555;margin:8px 0;">${msg}</p>
+    <div><button class="btn" onclick="jouer(${niveauCourant})">🔄 Rejouer</button>
+    ${score>=6 && niveauCourant<NB_NIVEAUX ? `<button class="btn orange" onclick="jouer(${niveauCourant+1})">➡ Niveau ${niveauCourant+1}</button>`:''}
+    <button class="btn gris" onclick="afficherCarte()">🗺 Carte</button></div>`;
+}
+</script>
+</body>
+</html>
